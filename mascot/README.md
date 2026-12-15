@@ -54,8 +54,8 @@ A tag under her feet names the session's project (numbered, `app ·1`,
   from several sessions, and she is quiet while hidden or while your
   screen is off or locked (nothing she missed plays later).
 - She can tell you more, each off until you turn it on (`/mascot call`,
-  `remote`, `away`, `messages`, or the settings window's Notifications
-  page), each her
+  `remote`, `away`, `messages`, `codex`, or the settings window's
+  Notifications & helpers page), each her
   own way: Miku's messenger is a little phone, Yunseul's a bat carrying a
   letter sealed in crimson wax.
   - Call me: once she has waited on you as long as her waiting sound
@@ -73,6 +73,23 @@ A tag under her feet names the session's project (numbered, `app ·1`,
     (the SendMessage tool), the receiving mascot's messenger flies it over
     from the sending session's mascot, then brings it in. Only when both
     are shown.
+  - Codex at work: when Claude Code asks OpenAI's Codex CLI for help (a
+    script of yours, a shell, an agent, or Codex as an MCP server whose
+    name has "codex" in it), a little guest floats beside her until it
+    answers: Miku's is a hologram orb, Yunseul's a ghost doll with a
+    crimson bow. Her messenger carries the question over, the guest
+    thinks, and the messenger brings the answer back as the guest waves
+    goodbye; if the call failed (Codex signed out, at its limit, an
+    error), the guest leaves flustered instead and her card says so. Her
+    hover card shows how long it has been at it and, after a call,
+    Codex's 5-hour and weekly limits, read from Codex itself (with a
+    ChatGPT sign-in; an API key has none); near a limit the guest gets
+    sleepy. Only Codex running under this session's Claude Code counts:
+    not Codex in another terminal or the Codex app. It must be Codex for
+    Windows (`codex.exe`): Codex inside WSL is not seen. To notice it she
+    looks through the running programs for that `codex.exe` and reads how
+    it was started, nothing else; after a call she asks your own Codex for
+    its limits (Codex looks them up with its own sign-in).
   - Like her sounds, none of it plays while she is hidden.
 - `/mascot settings` opens the settings window; the other settings commands
   are below.
@@ -150,6 +167,7 @@ in `~/.claude/mascot/settings.json`, which holds only what you changed.
 | `/mascot remote [on\|off]` | Prompts sent from Remote Control (your phone, the web) or a chat come in with her messenger. Off by default. |
 | `/mascot away [on\|off]` | Away notes: what happened while you were away, on a note she holds when you are back. Off by default. |
 | `/mascot messages [on\|off]` | Between sessions: a message one session sends another flies between their mascots, both shown. Off by default. |
+| `/mascot codex [on\|off]` | Codex at work: while Claude Code has OpenAI's Codex CLI at work, a little guest floats beside her, and her card shows Codex's limits. Off by default. |
 | `/mascot reset` | Every setting back to its default. |
 
 With no value, each command says what the setting is now. The file can be
@@ -161,8 +179,9 @@ The settings window has the same settings in the character's own colors
 tile for each, in her colors, and "Remember for this project"), her size
 with a preview of her at it, calm mode and smooth sparkles, the aura's
 three thresholds on one track, the beam, cursor magic (with a "Send one
-now" to try it, and "Notifications…": a page with Call me, Remote
-Control and away notes, each pictured in her style), sound (on or off and its volume, and "Choose sounds…":
+now" to try it, and "Notifications & helpers…": a page with Call me, Remote
+Control, away notes, between sessions and Codex at work, each pictured
+in her style), sound (on or off and its volume, and "Choose sounds…":
 a page with how long she waits on you first and a row per moment, each
 with its own switch, Try, Choose… and Default; a file you choose is
 copied into `~/.claude/mascot/sounds/`, so moving the original never

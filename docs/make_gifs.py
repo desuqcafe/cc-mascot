@@ -3,7 +3,7 @@ mood symbols, glitch, status effects and the hologram intro, exactly as the
 overlay composes them (effects.py is pure functions of time), onto a dark
 backdrop since GIFs have no soft alpha.
 
-    python docs/make_gifs.py [--character NAME] [hero] [moods] [held] [beam] [magic] [status] [social] [settings]
+    python docs/make_gifs.py [--character NAME] [hero] [moods] [held] [beam] [magic] [codex] [status] [social] [settings]
 
 Writes docs/media/*.gif, and settings.png (the settings window); another
 character's (`--character yunseul`: her art, colors and style) into
@@ -190,6 +190,25 @@ def magic():
     save("magic.gif", [flatten(im, 0.5) for im in images])
 
 
+def codex():
+    """Codex at work: her guest pops in beside her as she works, her
+    messenger flies the question over, it thinks, the answer flies back and
+    it waves goodbye."""
+    SPRITES.update(fx.guest_sprites(HEIGHT))
+    tag = tag_image("my-app", TAG_PX)
+    visit = 4.2  # the call runs this long, then its goodbye plays
+    images = []
+    for i in range(int((visit + fx.GUEST_OUT_S + 0.5) * FPS)):
+        t = i / FPS
+        pics, fps = frames("working")
+        frame = pics[int((5 + t) * fps) % len(pics)]
+        her = render("working", 300 + t, 5 + t, tag=tag)
+        gone = t - visit if t >= visit else None
+        draws = fx.guest(frame.width, frame.height, 300 + t, t, gone)
+        images.append(fx.guested(her, draws, SPRITES))
+    save("codex.gif", [flatten(im, 0.5) for im in images])
+
+
 def status():
     tag = tag_image("my-app", TAG_PX)
     looks = {
@@ -276,6 +295,6 @@ SPRITES = fx.build_sprites(HEIGHT)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    which = ARGS or ["hero", "moods", "held", "beam", "magic", "status", "settings"] + (["social"] if CHARACTER == "miku" else [])
+    which = ARGS or ["hero", "moods", "held", "beam", "magic", "codex", "status", "settings"] + (["social"] if CHARACTER == "miku" else [])
     for job in which:
         globals()[job]()

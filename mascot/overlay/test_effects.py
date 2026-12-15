@@ -673,5 +673,71 @@ class Look(unittest.TestCase):
         self.assertIsNone(fx.MIKU.style)
 
 
+
+class Guest(unittest.TestCase):
+    """Her guest while Codex works: it fits its room, every sprite it names
+    exists, and it goes."""
+
+    sprites = {**SPRITES, **fx.guest_sprites(H)}
+    pad = fx.GUEST_PAD
+
+    def moments(self):
+        for i in range(120):  # a visit of 4 s
+            yield i / 30, None
+        for i in range(60):  # its goodbye
+            yield 4 + i / 30, i / 30
+
+    def test_it_fits_in_its_room_and_names_real_sprites(self):
+        for tired, failed in ((False, False), (True, False), (False, True)):
+            for age, gone in self.moments():
+                for d in visible(fx.guest(W, H, 10 + age, age, gone, tired, failed=failed)):
+                    img = self.sprites[d.sprite]
+                    half_w, half_h = img.width * d.scale / 2 * 0.7, img.height * d.scale / 2 * 0.7
+                    with self.subTest(age=age, gone=gone, sprite=d.sprite):
+                        self.assertTrue(-fx.PAD_LEFT - self.pad + half_w <= d.x <= W + fx.PAD_RIGHT + self.pad - half_w, d)
+                        self.assertTrue(-fx.PAD_TOP - self.pad + half_h <= d.y <= H + self.pad - half_h, d)
+
+    def test_it_comes_thinks_and_goes(self):
+        names = lambda draws: {d.sprite for d in visible(draws)}
+        self.assertIn("guest_open", names(fx.guest(W, H, 10.0, 0.4)))
+        self.assertIn("messenger", names(fx.guest(W, H, 10.0, 0.7)))  # the question flies over
+        self.assertIn("dot_main", names(fx.guest(W, H, 10.0, 2.0)))  # thinking
+        self.assertIn("messenger", names(fx.guest(W, H, 10.0, 4.0, 0.3)))  # the answer flies back
+        self.assertIn("guest_hand", names(fx.guest(W, H, 10.0, 4.0, 0.9)))  # waving
+        self.assertIn("guest_sleepy", names(fx.guest(W, H, 10.0, 2.0, tired=True)))
+        self.assertEqual(fx.guest(W, H, 10.0, 6.0, fx.GUEST_OUT_S), [])
+
+    def test_a_failed_call_leaves_flustered_not_waving(self):
+        names = lambda draws: [d.sprite for d in visible(draws)]
+        flustered = [names(fx.guest(W, H, 10.0 + g, 4.0 + g, g, failed=True)) for g in (0.3, 0.6, 0.9, 1.2)]
+        self.assertFalse([n for frame in flustered for n in frame if n == "guest_hand"])
+        self.assertTrue(all("drop" in frame and "guest_fluster" in frame for frame in flustered[1:]), flustered)
+        self.assertIn("messenger", flustered[0])  # the answer still comes back
+        # While it runs, a failure is not known yet.
+        self.assertIn("guest_open", names(fx.guest(W, H, 10.0, 2.0, None, failed=True)))
+        self.assertEqual(fx.guest(W, H, 10.0, 6.0, fx.GUEST_OUT_S, failed=True), [])
+
+    def test_calm_keeps_it_without_sparkles(self):
+        for age, gone in self.moments():
+            draws = visible(fx.guest(W, H, 10 + age, age, gone, calm=True))
+            self.assertFalse([d for d in draws if d.sprite.startswith("spark")], (age, gone))
+
+    def test_its_room_is_drawn_round_her(self):
+        her = fx.compose(frame(), [], SPRITES)
+        out = fx.guested(her, fx.guest(W, H, 10.0, 2.0), self.sprites)
+        self.assertEqual(out.size, (her.width + 2 * self.pad, her.height + 2 * self.pad))
+        self.assertEqual(out.crop((self.pad, self.pad, self.pad + her.width, self.pad + her.height)).getchannel("A").getextrema()[1], 255)
+        # The guest stands left of her pad, in the room it brings.
+        self.assertGreater(out.crop((0, 0, self.pad + fx.PAD_LEFT, out.height)).getchannel("A").getextrema()[1], 200)
+
+    def test_it_wants_full_speed_only_while_it_comes_and_goes(self):
+        self.assertTrue(fx.guest_lively(0.5))  # popping in, the question flying
+        self.assertFalse(fx.guest_lively(3.0))  # thinking: her frames' pace draws it
+        self.assertTrue(fx.guest_lively(9.0, 0.2))  # its goodbye
+
+    def test_its_sprites_are_built_apart(self):
+        self.assertFalse([name for name in SPRITES if name.startswith("guest")])
+        self.assertEqual(set(fx.guest_sprites(H)), {"guest_open", "guest_blink", "guest_sleepy", "guest_fluster", "guest_hand"})
+
 if __name__ == "__main__":
     unittest.main()

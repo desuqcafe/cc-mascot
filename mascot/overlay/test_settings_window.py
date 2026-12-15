@@ -575,7 +575,7 @@ class Notifications(unittest.TestCase):
 
     def test_it_is_a_page_of_its_own_from_the_magic_card(self):
         size = self.app.image().size
-        click(self.app, next(w for w in self.app.widgets if isinstance(w, sw.Button) and w.words == "Notifications…"))
+        click(self.app, next(w for w in self.app.widgets if isinstance(w, sw.Button) and w.words == "Notifications & helpers…"))
         self.assertEqual(self.app.page, "notify")
         self.assertEqual(self.app.image().size, size)
         self.app.on_escape()
@@ -583,12 +583,12 @@ class Notifications(unittest.TestCase):
 
     def test_each_is_off_until_turned_on(self):
         self.app.show_page("notify")
-        for key in ("nudge", "remote", "away", "messages"):
+        for key in ("nudge", "remote", "away", "messages", "codex"):
             self.assertFalse(getattr(self.app.prefs, key))
             click(self.app, self.switch(key))
-        self.assertEqual(saved(self.app), {"nudge": True, "remote": True, "away": True, "messages": True})
+        self.assertEqual(saved(self.app), {"nudge": True, "remote": True, "away": True, "messages": True, "codex": True})
         click(self.app, self.switch("remote"))
-        self.assertEqual(saved(self.app), {"nudge": True, "away": True, "messages": True})
+        self.assertEqual(saved(self.app), {"nudge": True, "away": True, "messages": True, "codex": True})
 
     def test_the_call_says_how_long_she_waits(self):
         self.app.show_page("notify")
@@ -598,7 +598,7 @@ class Notifications(unittest.TestCase):
 
     def test_her_messenger_is_pictured_in_her_style(self):
         pictures = sw.messenger_sprites(MIKU, 420)
-        self.assertEqual(set(pictures), {"messenger", "away_note"})
+        self.assertEqual(set(pictures), {"messenger", "away_note", "guest_open"})
         self.assertEqual(sw.messenger_sprites(os.path.join(self.state, "nobody"), 420), {})
 
 

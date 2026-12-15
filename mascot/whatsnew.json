@@ -1,4 +1,7 @@
 {
+  "0.21.0": [
+    "Codex support is here: when Claude Code asks OpenAI's Codex CLI for help, a little guest floats beside her until it answers. Miku's is a hologram orb, Yunseul's a ghost doll; her messenger carries the question over and the answer back. If a call fails, the guest leaves flustered. After a call, hover her for Codex's limits. Turn it on in the settings window's Notifications & helpers page or with /mascot codex on."
+  ],
   "0.20.0": [
     "Between sessions: when Claude in one session messages another, her messenger flies it over from one mascot to the other. Turn it on in the settings window's Notifications page or with /mascot messages on.",
     "Click her to bring her terminal forward, on her own session's tab, with Call me off too.",

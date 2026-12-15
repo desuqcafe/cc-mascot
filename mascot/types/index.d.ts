@@ -37,6 +37,12 @@ export type MascotVisibility = { visible: boolean; at: number }
  * `~/.claude/mascot/all.json` holds a MascotVisibility for every session.
  */
 export type MascotSessionFile = {
+  /**
+   * Who writes the file: this mod ('claude'); left out, the same. Reserved
+   * for another writer later (a Codex session of its own): nothing reads it
+   * yet.
+   */
+  source?: 'claude'
   frame: MascotFrame
   info?: Record<string, unknown>
   visible: boolean
@@ -137,7 +143,9 @@ export type MascotUpdate = {
  * terminal forward either way); `remote` her messenger brings in a prompt from
  * Remote Control or a channel (false); `away` what happened while you were away, on a note
  * she holds when you are back (false); `messages` a message one session
- * sends another flies between their mascots, both shown (false).
+ * sends another flies between their mascots, both shown (false); `codex` a
+ * little guest floats beside her while Claude Code has OpenAI's Codex CLI
+ * at work, and her card shows Codex's limits (false).
  */
 export type MascotSettings = {
   size?: number
@@ -156,6 +164,7 @@ export type MascotSettings = {
   remote?: boolean
   away?: boolean
   messages?: boolean
+  codex?: boolean
 }
 
 declare module 'claude-code' {

@@ -141,6 +141,7 @@ const DEFAULTS: Settings = {
   remote: false,
   away: false,
   messages: false,
+  codex: false,
 }
 const SIZE_RANGE = [240, 640] as const
 const SIZES: Record<string, number> = { small: 300, normal: 420, large: 560 }
@@ -191,7 +192,24 @@ const checks: { [K in keyof Settings]: (v: unknown) => Settings[K] | undefined }
   remote: v => (typeof v === 'boolean' ? v : undefined),
   away: v => (typeof v === 'boolean' ? v : undefined),
   messages: v => (typeof v === 'boolean' ? v : undefined),
+  codex: v => (typeof v === 'boolean' ? v : undefined),
 }
+
+// A tool of Codex's own MCP server (`codex mcp-server`): her guest comes
+// while it runs. Its server's name, between `mcp__` and the next `__`, has
+// "codex" as a word of its own: codex, codex-cli, codex_cli, openai_codex,
+// a plugin's plugin_codex_codex; not codexgraph. A Codex run any other way
+// is a codex.exe under Claude Code, which the overlay finds.
+const isCodexTool = (tool: string) => {
+  const server = /^mcp__(.+?)__/.exec(tool)?.[1]
+  return server !== undefined && server.split(/[_-]/).some(word => word.toLowerCase() === 'codex')
+}
+
+// Codex's MCP tools running now, by call: counted from when each was
+// allowed (tool.run, after any permission dialog), so two at once keep
+// her guest until the last ends.
+const codexRuns = new Set<string>()
+let codexRunCount = 0
 
 const viewState = atom({ plugin: 'mascot', key: 'view' } as const, { visible: false, at: 0 } as MascotVisibility)
 const keyState = atom({ plugin: 'mascot', key: 'sessionKey' } as const, '')
@@ -273,6 +291,8 @@ type CardInfo = {
   context?: { tokens?: number; window: number; percent?: number; perTurn?: number; turnsToCompact?: number }
   limits: { kind: string; percent: number; resetsAt?: string }[]
   tool?: string
+  // A tool of Codex's MCP server running since (clock ms): her guest is there.
+  codex?: number
   turnSince?: number
   subagents: { type: string; tokens?: number; percent?: number }[]
   background: Record<string, number>
@@ -286,6 +306,8 @@ let frameNow: MascotFrame = 'idle'
 let card: CardInfo | undefined
 const live = {
   tool: undefined as string | undefined,
+  // Since when a tool of Codex's MCP server has run (clock ms), for her guest.
+  codex: undefined as number | undefined,
   turnSince: undefined as number | undefined,
   subagents: new Map<string, { type: string; tokens?: number; model?: string }>(),
   background: {} as Record<string, number>,
@@ -341,6 +363,7 @@ const loadSettings = async ($: EngineInterface): Promise<Settings> => {
     remote: pick('remote'),
     away: pick('away'),
     messages: pick('messages'),
+    codex: pick('codex'),
   }
 }
 
@@ -393,6 +416,7 @@ const writeFile = async ($: EngineInterface) => {
   try {
     const path = await sessionFile($)
     const file: MascotSessionFile = {
+      source: 'claude',
       frame: frameNow,
       info: card,
       visible: view.visible,
@@ -469,6 +493,7 @@ const refreshCard = async ($: EngineInterface) => {
         : undefined,
       limits: (usage?.rateLimits ?? []).map(l => ({ kind: l.kind, percent: l.percentUsed, resetsAt: l.resetsAt })),
       tool: live.tool,
+      codex: live.codex,
       turnSince: live.turnSince,
       subagents: [...live.subagents.values()].map(a => ({
         type: a.type,
@@ -1121,6 +1146,10 @@ const describe = {
     s.messages
       ? 'Messages on: when one session messages another, her messenger flies between their mascots.'
       : 'Messages off.',
+  codex: (s: Settings) =>
+    s.codex
+      ? 'Codex on: while Claude Code has Codex at work, a little guest floats beside her; her card shows its limits.'
+      : 'Codex off.',
 }
 
 const settingsSummary = (s: Settings) => Object.values(describe).map(line => line(s)).join(' ')
@@ -1192,12 +1221,13 @@ const settingsCommand = async ($: EngineInterface, words: string[], raw: string[
     return answer
   }
   if (verb === 'sound') return soundCommand($, rest, raw.slice(1), set)
-  // On or off: /mascot call (the `nudge` setting), remote, away, messages.
-  const switches: Record<string, 'nudge' | 'remote' | 'away' | 'messages'> = {
+  // On or off: /mascot call (the `nudge` setting), remote, away, messages, codex.
+  const switches: Record<string, 'nudge' | 'remote' | 'away' | 'messages' | 'codex'> = {
     call: 'nudge',
     remote: 'remote',
     away: 'away',
     messages: 'messages',
+    codex: 'codex',
   }
   const key = verb !== undefined && Object.hasOwn(switches, verb) ? switches[verb] : undefined
   if (verb !== undefined && key && !extra) {
@@ -1227,6 +1257,7 @@ const settingsCommand = async ($: EngineInterface, words: string[], raw: string[
       remote: null,
       away: null,
       messages: null,
+      codex: null,
     })
     return `Settings back to their defaults. ${settingsSummary(DEFAULTS)}`
   }
@@ -1321,7 +1352,7 @@ export const register: Register = on => {
       description:
         "Show or hide this session's mascot (or every session's), pick its character, fire her beam, send magic to your pointer, update her, see what is new, or change her settings and sounds",
       argumentHint:
-        '[show|hide] [all] | character [name] | beam | magic | update | news [all] | settings | size | calm | smooth | aura | beam after | magic after | updates | sound | call | remote | away | messages | reset',
+        '[show|hide] [all] | character [name] | beam | magic | update | news [all] | settings | size | calm | smooth | aura | beam after | magic after | updates | sound | call | remote | away | messages | codex | reset',
       immediate: true,
     })
     // A reload keeps this session's choice; a new session takes the last one
@@ -1352,7 +1383,7 @@ export const register: Register = on => {
       'Settings, for every mascot: /mascot settings; size [small|normal|large|<px>]; calm [on|off]; smooth [on|off]; ' +
       'aura [<3 token counts>|off]; beam after [<minutes>|never]; beam agents [on|off]; ' +
       'magic after [<minutes>|never]; updates [on|off]; ' +
-      'sound [on|off|volume|wait|<moment>|try]; call [on|off]; remote [on|off]; away [on|off]; messages [on|off]; reset.'
+      'sound [on|off|volume|wait|<moment>|try]; call [on|off]; remote [on|off]; away [on|off]; messages [on|off]; codex [on|off]; reset.'
     try {
       const answer = await settingsCommand($, words, e.args.trim().split(/\s+/).filter(Boolean))
       if (answer !== undefined) return { text: answer }
@@ -1548,6 +1579,30 @@ export const register: Register = on => {
       await show($, 'working', { force: true })
     }
     return result
+  })
+
+  // Codex's MCP tool, allowed and running: her guest is there until the
+  // last such call ends. Nothing else is touched (`next(e)` as it came).
+  on('tool.run', async ($, e, next) => {
+    if (!isCodexTool(e.tool)) return next(e)
+    const run = e.tool_use_id || `run-${(codexRunCount += 1)}`
+    codexRuns.add(run) // before any await: a second call sees the first
+    try {
+      const now = await $.clock.now()
+      if (codexRuns.has(run) && live.codex === undefined) live.codex = now
+      refreshSoon($)
+    } catch {
+      // the guest is a nicety: never let it stand in the call's way
+    }
+    try {
+      return await next(e)
+    } finally {
+      codexRuns.delete(run)
+      if (codexRuns.size === 0) {
+        live.codex = undefined
+        refreshSoon($)
+      }
+    }
   })
 
   // A permission dialog is up: Claude waits on the person.

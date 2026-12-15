@@ -326,6 +326,13 @@ class Card(unittest.TestCase):
             ],
         )
 
+    def test_codex_at_work_says_so_under_what_she_does(self):
+        line = "Codex: thinking 1m 20s \u00b7 5h 34% \u00b7 week 12%"
+        _, lines = overlay.card_lines("working", {"sessionId": "abc"}, NOW_MS, codex=line)
+        self.assertEqual(lines, ["Now: working", line, ("dim", "Session abc")])
+        _, lines = overlay.card_lines("working", {}, NOW_MS)
+        self.assertEqual(lines, ["Now: working"])
+
     def test_a_busy_turn(self):
         info = {
             "tool": "Bash",
@@ -688,6 +695,10 @@ class Layout(unittest.TestCase):
         # and it is held below that display's top.
         self.assertEqual(overlay.card_spot({"x": 1010, "y": -250}, size, card, [PRIMARY, SECOND]), (1222, -175))
         self.assertEqual(overlay.card_spot({"x": 1600, "y": 300}, size, card, [PRIMARY, SECOND]), (1338, 250))
+
+    def test_the_card_stays_clear_of_her_guest(self):
+        size, card = (200, 300), (250, 150)
+        self.assertEqual(overlay.card_spot({"x": 760, "y": 520}, size, card, [PRIMARY, SECOND], reach=66), (432, 595))
 
     def test_nearest_screen(self):
         self.assertEqual(overlay.nearest_screen(1200, 0, [PRIMARY, SECOND]), SECOND)

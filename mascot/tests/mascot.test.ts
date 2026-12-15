@@ -1283,6 +1283,73 @@ test('/mascot call, remote and away turn each on or off; all off by default', as
   expect((await mascot($, 'constructor')).text).toContain('Usage: /mascot')
 })
 
+test('/mascot codex turns her guest on or off; off by default', async ($, on) => {
+  mock.clock(on)
+  const disk = sessionFiles(on)
+  overlayProcess(on)
+
+  expect((await mascot($, 'codex')).text).toBe('Codex off. /mascot codex on|off.')
+  expect((await mascot($, 'codex on')).text).toContain('a little guest floats beside her')
+  expect(disk.settings()).toEqual({ codex: true })
+  expect((await mascot($, 'codex maybe')).text).toBe('Codex takes on or off.')
+  await mascot($, 'reset')
+  expect(disk.settings()).toEqual({})
+})
+
+test('the session file says who wrote it, and a tool of Codex as an MCP server is on her card while it runs', async ($, on) => {
+  const clock = mock.clock(on, { now: 5_000 })
+  const disk = sessionFiles(on)
+  turnBottoms(on)
+  const lastCard = () => disk.files.filter(f => f.info).pop()?.info as { codex?: number } | undefined
+  const during: Record<string, number | undefined> = {}
+  on('tool.call', ($, e, next) => next(e))
+  on('tool.run', async (_$, e) => {
+    await clock.advance(600)
+    during[e.tool] = lastCard()?.codex
+    return { result: 'ok', text: 'ok' }
+  })
+
+  await $.turn.start({ text: 'ask codex', turnId: 't1' })
+  const names = [
+    'mcp__codex__codex', 'mcp__codex__codex-reply', 'mcp__codex_cli__codex', 'mcp__openai-codex__ask',
+    'mcp__plugin_codex_codex__codex', 'mcp__codexgraph__query', 'mcp__github__codex_search',
+  ]
+  for (const tool of names) {
+    await $.tool.call({ tool, prompt: 'x' } as never)
+    await clock.advance(600)
+  }
+  expect(Object.entries(during).filter(([, at]) => at !== undefined).map(([tool]) => tool)).toEqual(names.slice(0, 5))
+  expect(lastCard()?.codex).toBeUndefined()
+  expect(disk.last()!.source).toBe('claude')
+})
+
+test('two Codex MCP calls at once keep her guest until the last ends', async ($, on) => {
+  const clock = mock.clock(on, { now: 5_000 })
+  const disk = sessionFiles(on)
+  turnBottoms(on)
+  const lastCard = () => disk.files.filter(f => f.info).pop()?.info as { codex?: number } | undefined
+  // Each call ends when the test says so.
+  const ends: Record<string, () => void> = {}
+  on('tool.call', ($, e, next) => next(e))
+  on('tool.run', (_$, e) => new Promise(done => {
+    ends[(e as { tool_use_id: string }).tool_use_id] = () => done({ result: 'ok', text: 'ok' })
+  }))
+
+  await $.turn.start({ text: 'ask codex twice', turnId: 't1' })
+  const first = $.tool.call({ tool: 'mcp__codex__codex', tool_use_id: 'a' } as never)
+  const second = $.tool.call({ tool: 'mcp__codex__codex', tool_use_id: 'b' } as never)
+  await clock.advance(600)
+  expect(lastCard()?.codex).toBe(5_000)
+  ends.a!() // the first to start ends first
+  await first
+  await clock.advance(600)
+  expect(lastCard()?.codex).toBe(5_000) // the second still runs
+  ends.b!()
+  await second
+  await clock.advance(600)
+  expect(lastCard()?.codex).toBeUndefined()
+})
+
 // ---- sounds
 
 test('the end of a round, the beam and a turn that died cue their sounds', async ($, on) => {

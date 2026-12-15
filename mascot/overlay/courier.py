@@ -64,11 +64,15 @@ def window_of(pid):
     return max(found, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]), default=None)
 
 
-def messenger_spot(rect, height):
-    """Where a mascot's messenger stands (desktop px) in her window `rect`,
-    at rest (no carry or beam margin): her art is `PAD_LEFT`/`PAD_TOP` in,
-    `height` tall and as wide as the window less its pads."""
-    left, top, right, _bottom = rect
+def messenger_spot(rect, height, tag=0):
+    """Where a mascot's messenger stands (desktop px) in her window `rect`:
+    her art is `PAD_LEFT`/`PAD_TOP` in, `height` tall and as wide as the
+    window less its pads. A window taller than at rest (`tag` her name
+    tag's height) has a margin round her (a carry, the beam, her guest),
+    worked out from its size and taken off every side first."""
+    left, top, right, bottom = rect
+    margin = max(0, (bottom - top - (fx.PAD_TOP + height + fx.UNDER_GAP + tag)) // 2)
+    left, top, right = left + margin, top + margin, right - margin
     width = right - left - fx.PAD_LEFT - fx.PAD_RIGHT
     return left + fx.PAD_LEFT + fx.CALL_AT[0] * width, top + fx.PAD_TOP + fx.CALL_AT[1] * height
 

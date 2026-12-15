@@ -16,12 +16,14 @@ The session file lives in the mascot folder, beside what every session's
 overlay shares:
 
     sessions/<key>.json   a session's frame, card figures and visibility
-                          (MascotSessionFile, written by the mod)
+                          (MascotSessionFile, written by the mod; its
+                          `source`, "claude", is reserved and unread)
     all.json              a show or hide for every session (/mascot show all)
     settings.json         her size, calm mode, the aura's thresholds...
                           (settings.py; followed live)
     sounds/               sound files of yours, picked per moment (sound.py)
     sound-gate.json       until when a mascot's sound plays: theirs never overlap
+    codex.json            Codex's limits as last read, and its codex.exe (codex.py)
     slots/<n>.lock        which overlay stands in spot n: {pid, parent, key}
     slots/<n>.pos.json    where spot n's mascot was dragged to
 
@@ -58,7 +60,12 @@ on you `waitingAfter` seconds her messenger calls and her terminal's
 taskbar button flashes; with `remote`, her messenger brings in a
 prompt sent from Remote Control or a chat (the session file's `visit`);
 with `away`, what happened while you were away waits on a note at her feet
-until her card has shown it to you (away.py).
+until her card has shown it to you (away.py); with `codex`, while her
+Claude Code has OpenAI's Codex CLI at work (a codex.exe under it, or the
+session file's `info.codex` for Codex as an MCP server), a little guest
+floats beside her, and her card shows Codex's limits, read after a call
+(with a ChatGPT sign-in; an API key has none) into `codex.json` in the
+mascot folder (codex.py).
 
 With sound on (settings.py, off by default) she plays a sound for each
 moment that has one (sound.py): her waiting sound once she has waited on
@@ -98,6 +105,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+import codex as cx
 import effects as fx
 import magic
 import settings as cfg
@@ -128,6 +136,7 @@ SESSIONS_DIR = ""
 SLOTS_DIR = ""
 ALL_PATH = ""
 SETTINGS_PATH = ""
+CODEX_PATH = ""
 
 # Spots are this far apart; a slot taken by our own Claude Code's previous
 # overlay (a reload, a new character) is waited on this long, then taken.
@@ -155,6 +164,7 @@ SCREENS_EVERY_MS = 2000
 # (LayeredWindow.keep_on_top): a walk up the windows above hers.
 ON_TOP_EVERY_MS = 1000
 AWAY_EVERY_MS = 1000  # whether you are away (the `away` setting)
+CODEX_EVERY_MS = 1000  # whether Codex is at work under her Claude Code (the `codex` setting)
 # settings.json is checked with the session file (every POLL_MS): a size
 # picked in the settings window shows at once. A stat costs microseconds.
 POLL_MS = 100
@@ -196,7 +206,7 @@ KEY = (1, 2, 3)
 def configure(frames_dir, session_path):
     """Points the overlay at its art (and her effects at her look) and its
     session's file."""
-    global SESSION_PATH, SESSION_KEY, STATE_DIR, SESSIONS_DIR, SLOTS_DIR, ALL_PATH, SETTINGS_PATH
+    global SESSION_PATH, SESSION_KEY, STATE_DIR, SESSIONS_DIR, SLOTS_DIR, ALL_PATH, SETTINGS_PATH, CODEX_PATH
     use_frames(frames_dir)
     SESSION_PATH = os.path.normpath(session_path)
     SESSION_KEY = os.path.splitext(os.path.basename(SESSION_PATH))[0]
@@ -205,6 +215,7 @@ def configure(frames_dir, session_path):
     SLOTS_DIR = os.path.join(STATE_DIR, "slots")
     ALL_PATH = os.path.join(STATE_DIR, "all.json")
     SETTINGS_PATH = os.path.join(STATE_DIR, cfg.FILE)
+    CODEX_PATH = os.path.join(STATE_DIR, cx.FILE)
 
 
 def use_frames(frames_dir):
@@ -711,12 +722,13 @@ def plural(n, word):
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def card_lines(mood, info, now_ms, tiers=fx.CONTEXT_TIERS):
+def card_lines(mood, info, now_ms, tiers=fx.CONTEXT_TIERS, codex=None):
     """The card as (title, rows), from what the mod wrote and the time now
     (`tiers`: the aura setting's, for the status lines).
 
     A row is a line of text, ("bar", name, percent, text) for a bar, or
-    ("dim", text) for a quiet one.
+    ("dim", text) for a quiet one. `codex`: her guest's line (Codex at
+    work, its limits), under what she is doing.
     """
     now = datetime.datetime.fromtimestamp(now_ms / 1000).astimezone()
     title = " \u00b7 ".join(p for p in (info.get("project"), info.get("branch")) if p) or "Claude Code"
@@ -759,6 +771,8 @@ def card_lines(mood, info, now_ms, tiers=fx.CONTEXT_TIERS):
     if info.get("turnSince"):
         doing += f" \u00b7 {fmt_elapsed(now_ms - info['turnSince'])}"
     lines.append(f"Now: {doing}")
+    if codex:
+        lines.append(codex)
 
     agents = info.get("subagents") or []
     if agents:
@@ -1136,12 +1150,12 @@ def resized_pos(pos, old, new):
     return {"x": round(pos["x"] + (old[0] - new[0]) / 2), "y": pos["y"] + old[1] - new[1]}
 
 
-def card_spot(pos, size, card_size, screens):
-    """Where the hover card goes: left of her, right when there is no room,
-    always on her display."""
+def card_spot(pos, size, card_size, screens, reach=0):
+    """Where the hover card goes: left of her (and `reach` px further, past
+    her guest), right when there is no room, always on her display."""
     (width, height), (card_w, card_h) = size, card_size
     screen = nearest_screen(*middle_of(pos, width, height), screens)
-    x = pos["x"] - card_w - 12
+    x = pos["x"] - reach - card_w - 12
     if x < screen.left:
         x = min(pos["x"] + width + 12, screen.right - card_w)
     y = max(screen.top, min(pos["y"] + height // 4, screen.bottom - card_h))
@@ -1423,9 +1437,21 @@ def run_window(parent, starter):
         # waiting for its sender to be found, {at, seen (monotonic s)}.
         "mailed": first.received or 0,
         "mail": None,
+        # Her guest (codex.py, the `codex` setting): {came, came_ms, left,
+        # failed} (monotonic s, epoch ms; `left` once its call is done, its
+        # goodbye playing, flustered when the last call failed), whether
+        # Codex was at work in this session at all (its line on her card)
+        # and whether its last visit failed, Codex's limits as last read,
+        # and the limits file's mtime then.
+        "guest": None,
+        "codex_used": False,
+        "codex_failed": False,
+        "codex_limits": {},
+        "codex_mtime": None,
     }
     calls = magic.Magic(root)
     courier = Courier(root)
+    guests = cx.Watch(parent)
     presence = Presence()
     terminal = Terminal(parent)
     notes = Away()
@@ -1530,8 +1556,9 @@ def run_window(parent, starter):
             glitch = max(glitch, carry.glitch(t))
         frame = her if calm() else fx.glitch(her, glitch, t)
         draws = [] if act else fx.placements(mood, frame.width, frame.height, t, age) + extras(frame.width, frame.height, t)
+        guest = [] if act else visiting(frame.width, frame.height, t)
         if carry:
-            image = carry.draw(frame, look.behind, look.over, draws, sprites, state["tag"], height, t)
+            image = carry.draw(frame, look.behind, look.over, guest + draws, sprites, state["tag"], height, t)
             state["margin"] = fx.DRAG_PAD
             window.show(image, *corner_at())
             return
@@ -1539,20 +1566,42 @@ def run_window(parent, starter):
         if celebration is not None and not act and not (mood == "beam" and fx.beam_wide(age)) and "version" in sprites:
             # A new version: the banner and its fountain need room too.
             image = fx.compose(frame, draws, sprites, state["tag"], look.behind, look.over)
-            image = fx.celebrated(image, fx.updated(frame.width, frame.height, t, t - celebration, calm()), sprites)
+            image = fx.celebrated(image, guest + fx.updated(frame.width, frame.height, t, t - celebration, calm()), sprites)
             state["margin"] = fx.BEAM_PAD
             window.show(image, *corner_at())
             return
         if mood == "beam" and not act and fx.beam_wide(age):
             # The burst needs room past her usual edges.
             image = fx.compose(frame, [], sprites, state["tag"], look.behind, look.over)
-            image = fx.beamed(image, frame.width, frame.height, age, t, draws, sprites, calm())
+            image = fx.beamed(image, frame.width, frame.height, age, t, guest + draws, sprites, calm())
             state["margin"] = fx.BEAM_PAD
+            window.show(image, *corner_at())
+            return
+        if guest:
+            # Her guest stands out past her pad: room on every side, as the beam's.
+            image = fx.compose(frame, [], sprites, state["tag"], look.behind, look.over)
+            image = fx.guested(image, guest + draws, sprites)
+            state["margin"] = fx.GUEST_PAD
             window.show(image, *corner_at())
             return
         image = fx.compose(frame, draws, sprites, state["tag"], look.behind, look.over)
         state["margin"] = 0
         window.show(image, *corner_at())
+
+    def visiting(w, h, t):
+        """[Draw] of her guest (Codex at work), drawn under her symbols;
+        [] once its goodbye has played."""
+        guest = state["guest"]
+        if guest is None:
+            return []
+        gone = None if guest["left"] is None else t - guest["left"]
+        if gone is not None and gone >= fx.GUEST_OUT_S:
+            state["guest"], state["dirty"] = None, True
+            return []
+        if "guest_open" not in sprites:  # built the first time one comes, and after a resize
+            sprites.update(fx.guest_sprites(HEIGHT))
+        tired = cx.near(state["codex_limits"], time.time(), fx.LIMIT_NEAR)
+        return fx.guest(w, h, t, t - guest["came"], gone, tired, calm(), guest["failed"])
 
     def extras(w, h, t):
         """[Draw] of what she tells you besides her mood: her messenger
@@ -1602,8 +1651,12 @@ def run_window(parent, starter):
             state["tick"] = root.after(STILL_TICK_MS, animate)
             return
         status_moving = fx.status_moving(state["status"], state["status_was"], t - state["status_since"], calm())
+        guest = state["guest"]
         busy = (state["act"] is not None or state["carry"] is not None or state["celebration"] is not None
-                or state["calling"] is not None or state["delivery"] is not None or fx.moving(mood, age))
+                or state["calling"] is not None or state["delivery"] is not None or fx.moving(mood, age)
+                or (guest is not None and fx.guest_lively(t - guest["came"], guest["left"])))
+        # Her guest at rest (bobbing, thinking) steps with her status.
+        status_moving = status_moving or guest is not None
         rate = tick_rate(fps, len(frames), fx.ANIMATE_FPS if busy else STATUS_FPS if status_moving else 0)
         status_fps = status_rate(rate, busy, state["prefs"].smooth and not calm())
         index = step_of(clock, fps) % len(frames)
@@ -1938,7 +1991,7 @@ def run_window(parent, starter):
             return  # not yet: looked for again at the next poll
         state["mail"] = None
         width, height = art.size()
-        start = messenger_spot(rect, HEIGHT)
+        start = messenger_spot(rect, HEIGHT, state["tag"].height)
         target = (state["pos"]["x"] + fx.DELIVER_FROM[0] * width, state["pos"]["y"] + fx.DELIVER_FROM[1] * height)
 
         def landed():
@@ -1955,7 +2008,12 @@ def run_window(parent, starter):
         # The limits are the account's: another session may have read them since.
         limits = freshest_limits([state["info"].get("limits")] + others_limits())
         info = {**state["info"], "limits": limits}
-        title, lines = card_lines(state["mood"] or "idle", info, time.time() * 1000, state["prefs"].aura or ())
+        now_ms = time.time() * 1000
+        guest = state["guest"]
+        running = guest["came_ms"] if guest and guest["left"] is None else None
+        line = (cx.card_line(state["codex_limits"], running, now_ms, state["codex_failed"])
+                if state["prefs"].codex and state["codex_used"] else None)
+        title, lines = card_lines(state["mood"] or "idle", info, now_ms, state["prefs"].aura or (), line)
         if state["noted"] is not None:
             hover["read"] = True
             lines = notes.lines() + [("dim", "")] + lines
@@ -1963,7 +2021,8 @@ def run_window(parent, starter):
         draw_rows(card_body, font, lines)
         card.update_idletasks()
         card_size = card.winfo_reqwidth(), card.winfo_reqheight()
-        x, y = card_spot(state["pos"], size(), card_size, state["screens"] or screens())
+        reach = fx.guest_reach() if state["guest"] is not None else 0
+        x, y = card_spot(state["pos"], size(), card_size, state["screens"] or screens(), reach)
         card.geometry(f"+{x}+{y}")
         hover["refresh"] = root.after(500, draw_card)  # the turn's clock keeps running
 
@@ -2109,6 +2168,35 @@ def run_window(parent, starter):
             state["pos"] = spot()
             place()
 
+    def watch_codex():
+        """Her guest comes while Claude Code has Codex at work (codex.py)
+        and goes once it is done, waving; its limits are read after."""
+        guest = state["guest"]
+        if not (state["prefs"].codex and state["shown"]) or presence.dark():
+            if guest is not None or guests.since is not None:
+                guests.forget()
+                state["guest"], state["dirty"] = None, True
+            return
+        mtime = mtime_of(CODEX_PATH)
+        if mtime != state["codex_mtime"]:
+            state["codex_mtime"], state["codex_limits"] = mtime, cx.read_file(CODEX_PATH)
+        guests.scan(bool(state["info"].get("codex")))
+        now = time.monotonic()
+        if guests.since is not None and guest is not None and guest["left"] is not None \
+                and now - guest["left"] < fx.GUEST_OUT_S - fx.GUEST_FADE_S:
+            guest["left"], guest["failed"] = None, False  # back before it faded: it stays
+            state["codex_failed"], state["dirty"] = False, True
+        elif guests.since is not None and (guest is None or guest["left"] is not None):
+            state["guest"] = {"came": now, "came_ms": guests.started_ms or time.time() * 1000, "left": None,
+                              "failed": False}
+            state["codex_used"], state["codex_failed"], state["dirty"] = True, False, True
+        elif guests.since is None and guest is not None and guest["left"] is None:
+            guest["left"], guest["failed"] = now, guests.failed
+            state["codex_failed"] = guests.failed
+            exe = guests.exe or state["codex_limits"].get("exe")
+            if isinstance(exe, str) and exe:
+                threading.Thread(target=cx.refresh, args=(CODEX_PATH, exe), daemon=True).start()
+
     def every(ms, fn):
         def tick():
             fn()
@@ -2191,6 +2279,7 @@ def run_window(parent, starter):
     every(SCREENS_EVERY_MS, watch_screens)
     every(ON_TOP_EVERY_MS, stay_on_top)
     every(AWAY_EVERY_MS, watch_away)
+    every(CODEX_EVERY_MS, watch_codex)
     try:
         root.mainloop()
     finally:

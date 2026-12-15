@@ -595,6 +595,65 @@ def _setlist(w, h, line):
     return _down(out)
 
 
+def _face(pen, w, cx, cy, eyes, ink, blush):
+    """A guest's face drawn SUPER large around (cx, cy) on a `w` wide body:
+    two tall eyes with a shine ("open"), closed arcs ("blink"), heavy lids
+    ("sleepy") or squeezed shut, > <, with a wobbly frown ("fluster"), pink
+    cheeks and a small smile."""
+    S = SUPER
+    for side in (-1, 1):
+        ex = cx + side * 0.19 * w * S
+        rx, ry = 0.075 * w * S, 0.11 * w * S
+        if eyes == "open":
+            pen.ellipse((ex - rx, cy - ry, ex + rx, cy + ry), fill=ink + (255,))
+            r = 0.035 * w * S
+            pen.ellipse((ex - rx * 0.1 - r, cy - ry * 0.45 - r, ex - rx * 0.1 + r, cy - ry * 0.45 + r), fill=WHITE + (255,))
+        elif eyes == "sleepy":
+            pen.chord((ex - rx, cy - ry * 0.4, ex + rx, cy + ry * 1.2), 0, 180, fill=ink + (255,))
+        elif eyes == "fluster":  # > on the left, < on the right
+            tip, back = ex + side * -rx * 0.9, ex + side * rx * 0.9
+            pen.line([(back, cy - ry * 0.65), (tip, cy), (back, cy + ry * 0.65)], fill=ink + (255,),
+                     width=max(S, round(0.045 * w * S)), joint="curve")
+        else:
+            pen.arc((ex - rx, cy - ry * 0.6, ex + rx, cy + ry * 0.9), 200, 340, fill=ink + (255,),
+                    width=max(S, round(0.04 * w * S)))
+        bx, by = ex + side * 0.07 * w * S, cy + 0.17 * w * S
+        pen.ellipse((bx - 0.08 * w * S, by - 0.04 * w * S, bx + 0.08 * w * S, by + 0.04 * w * S), fill=blush + (160,))
+    r = 0.06 * w * S
+    if eyes == "fluster":  # a wobbly little frown
+        my = cy + 0.15 * w * S
+        points = [(cx + (i / 6 - 0.5) * 2.4 * r, my + (0.35 * r if i % 2 else -0.1 * r)) for i in range(7)]
+        pen.line(points, fill=ink + (255,), width=max(S, round(0.03 * w * S)), joint="curve")
+        return
+    pen.arc((cx - r, cy + 0.06 * w * S - r, cx + r, cy + 0.06 * w * S + r), 20, 160, fill=ink + (255,),
+            width=max(S, round(0.03 * w * S)))
+
+
+def _orb(w, line, eyes="open"):
+    """Miku's guest (Codex, called in to help): a little round hologram
+    orb, white fading to her teal, a stalk with a pink heart on top, a
+    shine and a face."""
+    S = SUPER
+    h = w * 1.22
+    top = h - w
+    shape, d = _mask(w, h)
+    d.ellipse((S, (top + 1) * S, (w + 1) * S, (h + 1) * S), fill=255)
+    d.line(((0.5 * w + 1) * S, (top + 1 + 0.1 * w) * S, (0.62 * w + 1) * S, (0.12 * w + 1) * S),
+           fill=255, width=max(S, round(line * 1.4 * S)))
+    lit = tuple(round(c + (255 - c) * 0.55) for c in MAIN)
+    out = _filled(shape, WHITE, lit, MAIN_SHADE, line)
+    heart = _heart(max(4, round(w * 0.3)), ACCENT, ACCENT_SHADE, 0.5).resize((round(w * 0.3 * S),) * 2, Image.LANCZOS)
+    out.alpha_composite(heart, (round((0.62 * w + 1) * S - heart.width / 2), round((0.1 * w + 1) * S - heart.height / 2)))
+    pen = ImageDraw.Draw(out)
+    # A hologram's band round its middle, and a shine.
+    pen.arc(((0.08 * w + 1) * S, (top + 0.42 * w + 1) * S, (0.92 * w + 1) * S, (top + 0.78 * w + 1) * S), 15, 165,
+            fill=MAIN + (110,), width=max(S, round(0.05 * w * S)))
+    pen.ellipse(((0.2 * w + 1) * S, (top + 0.14 * w + 1) * S, (0.36 * w + 1) * S, (top + 0.26 * w + 1) * S),
+                fill=WHITE + (255,))
+    _face(pen, w, (0.5 * w + 1) * S, (top + 0.5 * w + 1) * S, eyes, MAIN_SHADE, ACCENT_SOFT)
+    return _down(out)
+
+
 def _pixel(size, color):
     """A square bit of her with a white core: a pixel flaking off."""
     img = Image.new("RGBA", (size + 2, size + 2), (0, 0, 0, 0))
@@ -650,6 +709,23 @@ def build_sprites(height):
         sprites[f"star_{name}"] = _glow(_gem_star(px(20), ink), light, px(4), 0.8)
     for name, ink, light in (("main", MAIN, MAIN_LIGHT), ("accent", ACCENT, ACCENT_LIGHT), ("hot", HOT, HOT)):
         sprites[f"pixel_{name}"] = _glow(_pixel(px(3.5), ink), light, px(2), 0.9)
+    return sprites
+
+
+def guest_sprites(height):
+    """{name: RGBA image} of her guest (Codex at work), at a mascot `height`
+    px tall: built the first time one comes, not with the rest (most never
+    see it)."""
+    if STYLE:
+        return STYLE.guest_sprites(height)
+    k = height / BASE_HEIGHT
+
+    def px(v):
+        return max(1, round(v * k))
+
+    sprites = {"guest_hand": _glow(_sticker(_ellipse(px(11), px(10), MAIN), px(1.5)), MAIN_LIGHT, px(2), 0.5)}
+    for eyes in GUEST_FACES:
+        sprites[f"guest_{eyes}"] = _glow(_sticker(_orb(px(38), px(2), eyes), px(2)), MAIN_LIGHT, px(5), 0.55)
     return sprites
 
 
@@ -1462,6 +1538,122 @@ def noted(w, h, t, age, calm=False):
         if p < 1:
             draws.append(Draw("spark_main", x + 0.035 * w, y - 0.035 * h, 1.2 * pulse(p), pulse(p), 90 * p))
     return draws
+
+
+# ---------------------------------------------------------- her guest
+#
+# Codex, called in by Claude Code (the `codex` setting): a little guest
+# floats beside her while it works. Miku's is a hologram orb, a style draws
+# its own under the same sprite names (`guest_open`, `guest_blink`,
+# `guest_sleepy`, `guest_hand`). It pops in, her messenger flies the
+# question over (`carried`, her own: Miku's phone, Yunseul's bat) and it
+# thinks, three dots lighting in turn over it; when the call is done the
+# messenger flies the answer back to her and the guest waves and fades.
+# Near Codex's own limits it is sleepy (heavy lids, a slow bob, a z now
+# and then): a hint, never a warning. A call that failed (signed out, at
+# its limit, an error) ends flustered instead of waving: eyes shut, a
+# sweat drop, a little shake. Calm: no sparkles or shake, the rest stays.
+
+GUEST_AT = (-0.1, 0.3)  # out left of her hair, by her shoulder (her symbols are right)
+GUEST_PAD = 50  # px of room around the window while it is there (it stands past her pad, glow and all)
+GUEST_FACES = ("open", "blink", "sleepy", "fluster")
+GUEST_IN_S = 0.45
+GUEST_HANDOFF = (0.35, 1.05)  # the question flies over, from her messenger's spot
+GUEST_BACK_S = 0.7  # the answer flies back
+GUEST_WAVE = (0.45, 1.35)
+GUEST_OUT_S = 1.8  # gone this long after the call ends
+GUEST_FADE_S = 0.55  # the last of it, fading
+GUEST_BLINK_EVERY = 3.7
+GUEST_BLINK_S = 0.14
+GUEST_DOT_EVERY = 0.45
+
+
+def _flown(x0, y0, x1, y1, p, h):
+    """Along a low arc from (x0, y0) to (x1, y1), `p` (0..1) eased."""
+    e = p * p * (3 - 2 * p)
+    return x0 + (x1 - x0) * e, y0 + (y1 - y0) * e - 0.05 * h * math.sin(math.pi * e)
+
+
+def guest(w, h, t, age, gone=None, tired=False, calm=False, failed=False):
+    """[Draw] of her guest `age` s after it came; `gone` s after its call
+    ended (None while it runs), `failed` when it did not work out; [] once
+    it has left (GUEST_OUT_S)."""
+    if gone is not None and gone >= GUEST_OUT_S:
+        return []
+    gx, gy = GUEST_AT[0] * w, GUEST_AT[1] * h
+    gy += (0.006 if tired else 0.012) * h * math.sin(t * (1.3 if tired else 2.2))
+    grow = pop(age, 0, GUEST_IN_S)
+    fade = 1.0 if gone is None else min(1.0, (GUEST_OUT_S - gone) / GUEST_FADE_S)
+    flustered = failed and gone is not None
+    if flustered:
+        face = "fluster"
+    elif tired:
+        face = "sleepy"
+    else:
+        face = "blink" if (t + 1.3) % GUEST_BLINK_EVERY < GUEST_BLINK_S else "open"
+    rock = (3 if tired else 6) * math.sin(t * 1.4)
+    if flustered and not calm and gone < GUEST_WAVE[1]:
+        gx += 0.008 * w * math.sin(gone * 40) * (1 - gone / GUEST_WAVE[1])
+    draws = []
+    if not calm and age < GUEST_IN_S + 0.3:  # it pops in with a twinkle
+        p = age / (GUEST_IN_S + 0.3)
+        for i in range(4):
+            a = math.tau * i / 4 + 0.8
+            r = w * (0.05 + 0.05 * p)
+            draws.append(Draw("spark_accent" if i % 2 else "spark_main", gx + r * math.cos(a), gy + r * math.sin(a),
+                              1.1 * (1 - p), 1 - p, 90 * p))
+    if gone is None and age >= GUEST_HANDOFF[1]:  # thinking: dots over it in turn
+        lit = int((age - GUEST_HANDOFF[1]) / GUEST_DOT_EVERY) % 4
+        for i in range(3):
+            name = "dot_dim" if i >= lit else ("dot_accent" if i == 1 else "dot_main")
+            draws.append(Draw(name, gx + (i - 1) * 0.045 * w, gy - 0.075 * h - (0.008 * h if i == 1 else 0), 0.8, 1.0))
+    if tired and gone is None and (t % 4.0) < 1.6:
+        p = (t % 4.0) / 1.6
+        draws.append(Draw("z_main", gx + 0.05 * w + 0.03 * w * p, gy - 0.05 * h - 0.04 * h * p, 0.6, pulse(p), 10))
+    if not flustered and gone is not None and GUEST_WAVE[0] <= gone < GUEST_WAVE[1]:  # waving goodbye
+        p = (gone - GUEST_WAVE[0]) / (GUEST_WAVE[1] - GUEST_WAVE[0])
+        draws.append(Draw("guest_hand", gx + 0.075 * w, gy - 0.005 * h, grow, fade, 35 * math.sin(p * math.tau * 2)))
+    draws.append(Draw(f"guest_{face}", gx, gy, grow, fade, rock))
+    if flustered and gone >= GUEST_WAVE[0] * 0.5:  # a sweat drop on it, sliding down
+        p = min(1.0, (gone - GUEST_WAVE[0] * 0.5) / 0.8)
+        draws.append(Draw("drop", gx + 0.06 * w, gy - 0.045 * h + 0.02 * h * p, pop(p, 0, 0.3) * 0.8, fade, -15))
+    mx, my = CALL_AT[0] * w, CALL_AT[1] * h
+    if gone is None and GUEST_HANDOFF[0] <= age < GUEST_HANDOFF[1]:  # the question, over to it
+        p = (age - GUEST_HANDOFF[0]) / (GUEST_HANDOFF[1] - GUEST_HANDOFF[0])
+        x, y = _flown(mx, my, gx + 0.02 * w, gy - 0.04 * h, p, h)
+        draws += carried(x, y, h, t, -12, pop(p, 0, 0.25), min(1.0, (1 - p) / 0.25))
+        if not calm and p > 0.8:
+            q = (p - 0.8) / 0.2
+            draws.append(Draw("spark_main", gx + 0.03 * w, gy - 0.05 * h, 1.3 * pulse(q), pulse(q), 90 * q))
+    if gone is not None and gone < GUEST_BACK_S:  # the answer, back to her
+        p = gone / GUEST_BACK_S
+        x, y = _flown(gx + 0.02 * w, gy - 0.04 * h, mx, my, p, h)
+        draws += carried(x, y, h, t, 12, pop(p, 0, 0.25), min(1.0, (1 - p) / 0.25))
+        if not calm and p > 0.8:
+            q = (p - 0.8) / 0.2
+            draws.append(Draw("spark_accent", mx, my, 1.4 * pulse(q), pulse(q), 90 * q))
+    return draws
+
+
+def guested(image, draws, sprites):
+    """The window's `image` (as compose() makes it) on a canvas GUEST_PAD
+    larger on every side, `draws` (her guest's and her symbols') over her."""
+    out = Image.new("RGBA", (image.width + 2 * GUEST_PAD, image.height + 2 * GUEST_PAD), (0, 0, 0, 0))
+    out.alpha_composite(image, (GUEST_PAD, GUEST_PAD))
+    return paint(out, draws, sprites, (PAD_LEFT + GUEST_PAD, PAD_TOP + GUEST_PAD))
+
+
+def guest_lively(age, gone=None):
+    """Whether the guest moves fast enough to want the window at ANIMATE_FPS:
+    popping in and the question's flight, and its goodbye. In between it
+    only bobs, blinks and thinks, which her frames' rate draws well."""
+    return age < GUEST_HANDOFF[1] + 0.1 or gone is not None
+
+
+def guest_reach():
+    """How far left of her art (px) her guest's room reaches, its glow
+    within it, for things that must stay clear of it (her hover card)."""
+    return PAD_LEFT + GUEST_PAD
 
 
 PLACEMENTS = {"thinking": thinking, "working": working, "waiting": waiting, "worried": worried, "sleepy": sleepy,
@@ -2626,7 +2818,7 @@ class Carry:
 # process: the overlay sets her size here.
 
 _BASE_PADS = {name: globals()[name] for name in ("PAD_TOP", "PAD_RIGHT", "PAD_LEFT", "BEAM_PAD", "DRAG_PAD", "AURA_RADIUS",
-                                                     "MAGIC_BOX")}
+                                                     "MAGIC_BOX", "GUEST_PAD")}
 
 
 def scale_to(height):

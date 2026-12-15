@@ -1353,7 +1353,7 @@ class App:
         self.add(Label(self, box(panel + pw - 54, y + 14, 54, 26), lambda: f"{self.magic_minutes()} min", "bold", 13.5 * u,
                        lambda: t.primaryDeep if on() else t.muted, "rm"), "magicAfter")
         self.add(Button(self, box(panel + pw - 130, y + 52, 130, 30), "Send one now", lambda: say("magic")))
-        self.add(Button(self, box(panel + pw - 130 - 10 - 150, y + 52, 150, 30), "Notifications…",
+        self.add(Button(self, box(panel + pw - 130 - 10 - 190, y + 52, 190, 30), "Notifications & helpers…",
                         lambda: self.show_page("notify")))
 
         # Sound
@@ -1476,14 +1476,14 @@ class App:
 
     def layout_notify(self, W, M, H, top):
         """The notifications page: her call when she waits on you, prompts
-        from elsewhere, her away note, messages between sessions; each a
-        switch and what it does."""
+        from elsewhere, her away note, messages between sessions, her guest
+        while Codex works; each a switch and what it does."""
         t, u = self.theme, self.u
         fy = H - 14 - 32
         h = fy - 14 - top
         draw_card(self.bg, t, u, M, top, W - 2 * M, h)
         chip_w = draw_chip(self.bg, t, u, M + 16, top + 15, "でんごん")
-        text(self.bg, ((M + 16) * u + chip_w + 8 * u, (top + 26) * u), "Notifications", "bold", 15.5 * u, t.ink, "lm")
+        text(self.bg, ((M + 16) * u + chip_w + 8 * u, (top + 26) * u), "Notifications & helpers", "bold", 15.5 * u, t.ink, "lm")
         text(self.bg, ((M + 16) * u, (top + 48) * u), f"More ways {t.name} tells you what is going on. Each is off until you turn it on.",
              "regular", 12 * u, t.muted, "la")
         x0, cw = M + 16, W - 2 * M - 32
@@ -1502,8 +1502,11 @@ class App:
             ("messages", "Between sessions", lambda: (
                 "When one session sends another a message, her messenger flies it over",
                 "from that session's mascot to hers. Both must be shown.")),
+            ("codex", "Codex at work", lambda: (
+                "When Claude Code asks OpenAI's Codex CLI for help, a little guest floats",
+                "beside her until it answers. After a call, her card shows Codex's limits.")),
         )
-        pictured = (("messenger",), ("messenger",), ("away_note",), ("messenger",))
+        pictured = (("messenger",), ("messenger",), ("away_note",), ("messenger",), ("guest_open",))
         for (key, title, about), names in zip(rows, pictured):
             self.notify_row(key, title, about, x0, y, cw)
             # What it looks like, in her own style, at the row's right.
@@ -1677,17 +1680,17 @@ class App:
 
 # A moment's name and what it is, on the sounds page.
 def messenger_sprites(frames_dir, height):
-    """Her messenger and away note as the overlay draws them,
+    """Her messenger, away note and guest as the overlay draws them,
     in her look, for a mascot `height` px tall (the notifications page's
     pictures); {} when her look cannot be read."""
     try:
         with open(os.path.join(frames_dir, THEME_FILE), encoding="utf-8") as f:
             theme = json.load(f)
         fx.use(fx.look_of(theme))
-        sprites = fx.build_sprites(height)
+        sprites = {**fx.build_sprites(height), **fx.guest_sprites(height)}
     except (OSError, ValueError):
         return {}
-    return {name: sprites[name] for name in ("messenger", "away_note") if name in sprites}
+    return {name: sprites[name] for name in ("messenger", "away_note", "guest_open") if name in sprites}
 
 
 MOMENT_NAMES = {

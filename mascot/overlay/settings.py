@@ -40,6 +40,9 @@ one, so a slip in the file never breaks a mascot:
                    once you are back (false)
     messages       a message one session sends another flies between
                    their mascots, both shown (false)
+    codex          a little guest floats beside her while Claude Code
+                   has OpenAI's Codex CLI at work, and her card shows
+                   Codex's limits (false; codex.py)
 
 The mod (hooks/register.tsx) checks the same keys by the same rules.
 """
@@ -61,11 +64,11 @@ SOUNDS = {"waiting": True, "done": True, "beam": True, "error": True, "magic": F
 SOUND_FILE = re.compile(r'^[^\\/:*?"<>|\x00-\x1f]{1,120}\.(wav|mp3)$', re.IGNORECASE)
 
 Settings = namedtuple("Settings", "size calm smooth aura beamAfter beamForAgents magicAfter checkUpdates "
-                                  "sound volume sounds waitingAfter nudge remote away messages")
+                                  "sound volume sounds waitingAfter nudge remote away messages codex")
 DEFAULTS = Settings(size=420, calm=False, smooth=False, aura=(300_000, 400_000, 500_000), beamAfter=2,
                     beamForAgents=True, magicAfter=False, checkUpdates=False,
                     sound=False, volume=60, sounds=dict(SOUNDS), waitingAfter=30,
-                    nudge=False, remote=False, away=False, messages=False)
+                    nudge=False, remote=False, away=False, messages=False, codex=False)
 
 SIZE_RANGE = (240, 640)
 SIZES = {"small": 300, "normal": 420, "large": 560}
@@ -84,7 +87,7 @@ def check(key, value):
     """`value` as the setting `key` takes it, or None when it is not a valid one."""
     if key == "size":
         return round(value) if _number(value, *SIZE_RANGE) else None
-    if key in ("calm", "smooth", "beamForAgents", "checkUpdates", "sound", "nudge", "remote", "away", "messages"):
+    if key in ("calm", "smooth", "beamForAgents", "checkUpdates", "sound", "nudge", "remote", "away", "messages", "codex"):
         return value if isinstance(value, bool) else None
     if key == "aura":
         if value is False:

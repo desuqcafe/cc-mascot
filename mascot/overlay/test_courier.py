@@ -36,9 +36,13 @@ class Windows(unittest.TestCase):
         h = fx.HEIGHT if hasattr(fx, "HEIGHT") else 420
         w = 280
         rect = (100, 200, 100 + fx.PAD_LEFT + w + fx.PAD_RIGHT, 200 + fx.PAD_TOP + h + 30)
-        x, y = courier.messenger_spot(rect, h)
+        x, y = courier.messenger_spot(rect, h, 30 - fx.UNDER_GAP)
         self.assertAlmostEqual(x, 100 + fx.PAD_LEFT + fx.CALL_AT[0] * w)
         self.assertAlmostEqual(y, 200 + fx.PAD_TOP + fx.CALL_AT[1] * h)
+        # A sender mid-beam, carried or with a guest: a margin on every side.
+        m = 50
+        wide = (rect[0] - m, rect[1] - m, rect[2] + m, rect[3] + m)
+        self.assertEqual(courier.messenger_spot(wide, h, 30 - fx.UNDER_GAP), (x, y))
 
 
 class Flight(unittest.TestCase):

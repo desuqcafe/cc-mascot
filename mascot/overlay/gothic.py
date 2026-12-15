@@ -169,6 +169,29 @@ def _ghost(w, h, line):
     return fx._down(out)
 
 
+def _ghost_doll(w, h, line, eyes="open"):
+    """Her guest (Codex, called in to help): a ghost doll from her world, a
+    sheet ghost with a wavy hem, a crimson bow on its head and a face."""
+    S = fx.SUPER
+    shape, d = fx._mask(w, h)
+    d.ellipse((S, S, (w + 1) * S, (w * 0.95 + 1) * S), fill=255)
+    d.rectangle((S, (w * 0.48 + 1) * S, (w + 1) * S, (h * 0.84 + 1) * S), fill=255)
+    for i in range(5):
+        cx = (w * (i + 0.5) / 5 + 1) * S
+        r = w / 10 * S
+        d.ellipse((cx - r, (h * 0.84 + 1) * S - r, cx + r, (h * 0.84 + 1) * S + r), fill=255 if i % 2 == 0 else 0)
+    out = fx._filled(shape, fx.WHITE, fx.PALE, fx.MAIN_SHADE, line)
+    pen = ImageDraw.Draw(out)
+    fx._face(pen, w, (0.5 * w + 1) * S, (0.44 * w + 1) * S, eyes, fx.MAIN_SHADE, fx.ACCENT_SOFT)
+    # The bow, tipped on the right of its head: two loops and a knot.
+    bx, by, r = (0.74 * w + 1) * S, (0.12 * w + 1) * S, 0.13 * w * S
+    for side in (-1, 1):
+        pen.polygon([(bx, by), (bx + side * 1.9 * r, by - 0.9 * r), (bx + side * 1.9 * r, by + 0.9 * r)],
+                    fill=fx.ACCENT + (255,), outline=fx.ACCENT_SHADE + (255,))
+    pen.ellipse((bx - 0.55 * r, by - 0.55 * r, bx + 0.55 * r, by + 0.55 * r), fill=fx.ACCENT_SHADE + (255,))
+    return fx._down(out)
+
+
 def _rose(size, ink, shade, line):
     """A rose from above: a round bloom fading from her soft accent, its
     petals' curls in a spiral, two dark leaves."""
@@ -563,6 +586,16 @@ def build_sprites(height):
     sprites["star_gold"] = gl(st(_crescent(px(16), fx.GOLD), px(1.5)), fx.GOLD, px(4), 0.6)
     for tint, ink, light in (("main", fx.MAIN_LIGHT, ML), ("accent", A, AL), ("hot", fx.HOT, fx.HOT)):
         sprites[f"pixel_{tint}"] = gl(_petal(px(6), ink), light, px(2), 0.7)
+    return sprites
+
+
+def guest_sprites(height):
+    """Her guest's sprites (effects.guest_sprites): the ghost doll."""
+    px = _px(height)
+    st, gl, ML = fx._sticker, fx._glow, fx.MAIN_LIGHT
+    sprites = {"guest_hand": gl(st(fx._ellipse(px(10), px(9), fx.WHITE), px(1.5)), ML, px(2), 0.5)}
+    for eyes in fx.GUEST_FACES:
+        sprites[f"guest_{eyes}"] = gl(st(_ghost_doll(px(35), px(40), px(1.5), eyes), px(2)), ML, px(4), 0.55)
     return sprites
 
 

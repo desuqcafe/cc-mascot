@@ -11,7 +11,7 @@ thinking, working, waiting on you, cheering when it is done, upset when
 something fails. Or [Yunseul](#meet-yunseul), a sleepy little vampire doll
 with a gothic style all her own.
 
-<sub>Windows only · an unofficial fan project, not made by or affiliated with Anthropic or Crypton Future Media</sub>
+<sub>Windows only · an unofficial fan project, not made by or affiliated with Anthropic, OpenAI or Crypton Future Media</sub>
 
 </div>
 
@@ -113,8 +113,9 @@ and two mascots never talk over each other.
 
 ### She lets you know
 
-Four more ways she tells you what is going on, each off until you turn it
-on in the settings window's Notifications page, and each in her own style:
+Five more ways she tells you what is going on, each off until you turn it
+on in the settings window's Notifications & helpers page (or `/mascot call`,
+`remote`, `away`, `messages`, `codex`), and each in her own style:
 Miku's messenger is a little phone, Yunseul's a bat carrying a letter
 sealed in crimson wax.
 
@@ -128,6 +129,14 @@ sealed in crimson wax.
 - **Between sessions**: when Claude in one session sends a message to
   another, her messenger flies it over from that session's mascot to hers
   (both must be showing).
+- **Codex at work**: when Claude Code asks OpenAI's Codex CLI for help, a
+  little guest floats beside her until it answers (Miku's is a hologram
+  orb, Yunseul's a ghost doll). Her messenger carries the question over
+  and the answer back (if the call failed, the guest leaves flustered),
+  and after a call her hover card shows Codex's usage limits. It needs
+  Codex for Windows (`codex.exe`) running under this session's Claude Code.
+
+<img src="docs/media/codex.gif" alt="Miku works while a little hologram orb pops in beside her; her phone flies the question over, the orb thinks, the phone flies the answer back and the orb waves goodbye" width="218"> <img src="docs/media/yunseul/codex.gif" alt="Yunseul works while a little ghost doll with a crimson bow pops in beside her; her bat flies a letter over, the ghost thinks, the bat brings the answer back and the ghost waves goodbye" width="218">
 
 ### Playing with her
 
@@ -174,7 +183,8 @@ a swarm of bats burst out at you, with crimson rays, a shockwave and a
 러브 바이트! banner on bat wings.
 
 Her cursor magic is a silver glint trailing petals and bats, roses bursting
-on the pointer, two bats and a stitched heart circling it.
+on the pointer, two bats and a stitched heart circling it. When Codex
+helps out, her guest is a little ghost doll with a crimson bow.
 
 <br clear="right">
 
@@ -279,6 +289,7 @@ clone); type `/reload-plugins` afterwards to meet her new version.
 | `/mascot sound volume [0-100]` | Their volume (60). |
 | `/mascot sound MOMENT [on\|off\|default\|FILE]` | What a moment plays (`waiting`, `done`, `beam`, `error`, `magic`, `intro`, `outro`): her own, nothing, or your file in `~/.claude/mascot/sounds/`. |
 | `/mascot sound try MOMENT` | Hear a moment's sound now. |
+| `/mascot call\|remote\|away\|messages\|codex [on\|off]` | The extras under "She lets you know" (each off by default). |
 | `/mascot reset` | Every setting back to its default. |
 
 ## Settings
@@ -299,7 +310,12 @@ mascot at once, live, from the window, the commands above, or
 
 - Nothing leaves your machine: no API calls, and no network at all unless
   you turn on **Look for new versions** (then one read of this repository's
-  version number a day, nothing sent) or ask for an update. The plugin
+  version number a day, nothing sent), ask for an update, or turn on
+  **Codex at work** (then, after a Codex call, she asks your own Codex for
+  its usage limits, at most once a minute; Codex looks them up with its own
+  sign-in, and the plugin itself sends nothing). To notice Codex, she looks
+  through the running programs for a `codex.exe` started under your Claude
+  Code and reads how it was started; nothing else of them. The plugin
   writes a small status file per session and the overlay reads it.
 - She can never break a session: the plugin only watches events and never
   changes what Claude does.
@@ -339,4 +355,4 @@ The animation rig splits the art into layers with
 SIGGRAPH 2026, Apache-2.0).
 
 cc-mascot is an unofficial fan project, not made by or affiliated with
-Anthropic or Crypton Future Media.
+Anthropic, OpenAI or Crypton Future Media.

@@ -226,5 +226,25 @@ class Finisher(unittest.TestCase):
         self.assertEqual(calm.getpixel((5, 5))[3], 0)
 
 
+
+class Guest(unittest.TestCase):
+    def test_her_ghost_doll_has_every_sprite_the_guest_names(self):
+        sprites = {**SPRITES, **fx.guest_sprites(H)}
+        for i in range(180):
+            age, gone = (i / 30, None) if i < 120 else (4 + (i - 120) / 30, (i - 120) / 30)
+            for tired, failed in ((False, False), (True, False), (False, True)):
+                for d in fx.guest(W, H, 10 + age, age, gone, tired, failed=failed):
+                    self.assertIn(d.sprite, sprites)
+
+    def test_it_is_hers_not_mikus(self):
+        hers = fx.guest_sprites(H)["guest_open"]
+        fx.use(fx.MIKU)
+        try:
+            mikus = fx.guest_sprites(H)["guest_open"]
+        finally:
+            with open(THEME, encoding="utf-8") as f:
+                fx.use(fx.look_of(json.load(f)))
+        self.assertNotEqual(hers.tobytes(), mikus.tobytes())
+
 if __name__ == "__main__":
     unittest.main()
