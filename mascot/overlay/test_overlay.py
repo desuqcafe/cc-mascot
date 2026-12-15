@@ -327,7 +327,7 @@ class Card(unittest.TestCase):
         )
 
     def test_codex_at_work_says_so_under_what_she_does(self):
-        line = "Codex: thinking 1m 20s \u00b7 5h 34% \u00b7 week 12%"
+        line = "Codex: thinking 1m 20s \u00b7 used 5h 34% \u00b7 week 12%"
         _, lines = overlay.card_lines("working", {"sessionId": "abc"}, NOW_MS, codex=line)
         self.assertEqual(lines, ["Now: working", line, ("dim", "Session abc")])
         _, lines = overlay.card_lines("working", {}, NOW_MS)

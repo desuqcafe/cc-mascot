@@ -348,18 +348,39 @@ class Card(unittest.TestCase):
     LIMITS = {"fiveHour": {"percent": 34.4, "resetsAt": 2000}, "weekly": {"percent": 12, "resetsAt": 9000}}
 
     def test_while_it_works_and_after(self):
-        self.assertEqual(cx.card_line(self.LIMITS, 1_000_000, 1_080_000), "Codex: thinking 1m 20s \u00b7 5h 34% \u00b7 week 12%")
-        self.assertEqual(cx.card_line(self.LIMITS, 1_000_000, 1_009_000), "Codex: thinking 9s \u00b7 5h 34% \u00b7 week 12%")
-        self.assertEqual(cx.card_line(self.LIMITS, None, 1_000_000), "Codex: 5h 34% \u00b7 week 12%")
+        # "used", said once: Codex's own pages count what is left.
+        self.assertEqual(cx.card_line(self.LIMITS, 1_000_000, 1_080_000),
+                         "Codex: thinking 1m 20s \u00b7 used 5h 34% \u00b7 week 12%")
+        self.assertEqual(cx.card_line(self.LIMITS, 1_000_000, 1_009_000),
+                         "Codex: thinking 9s \u00b7 used 5h 34% \u00b7 week 12%")
+        self.assertEqual(cx.card_line(self.LIMITS, None, 1_000_000), "Codex used: 5h 34% \u00b7 week 12%")
         self.assertEqual(cx.card_line({}, 1_000_000, 1_002_000), "Codex: thinking 2s")
         self.assertIsNone(cx.card_line({}, None, 0))
 
     def test_a_failed_call_says_so_once_it_is_over(self):
-        self.assertEqual(cx.card_line(self.LIMITS, None, 1_000_000, failed=True), "Codex: last call failed \u00b7 5h 34% \u00b7 week 12%")
+        self.assertEqual(cx.card_line(self.LIMITS, None, 1_000_000, failed=True),
+                         "Codex: last call failed \u00b7 used 5h 34% \u00b7 week 12%")
         self.assertEqual(cx.card_line({}, 1_000_000, 1_002_000, failed=True), "Codex: thinking 2s")
+        self.assertEqual(cx.card_line({}, None, 0, failed=True), "Codex: last call failed")
 
     def test_a_reset_window_counts_for_nothing(self):
-        self.assertEqual(cx.card_line(self.LIMITS, None, 3_000_000), "Codex: 5h 0% \u00b7 week 12%")
+        self.assertEqual(cx.card_line(self.LIMITS, None, 3_000_000), "Codex used: 5h 0% \u00b7 week 12%")
+
+    def test_a_window_nearly_used_says_when_it_resets(self):
+        now_s = 1_800_000_000
+        soon, later = now_s + 2 * 3600, now_s + 3 * 86400
+        limits = {"fiveHour": {"percent": 85, "resetsAt": soon}, "weekly": {"percent": 70, "resetsAt": later}}
+        at = lambda epoch, form: time.strftime(form, time.localtime(epoch))
+        self.assertEqual(cx.card_line(limits, None, now_s * 1000),
+                         f"Codex used: 5h 85% (resets {at(soon, '%H:%M')}) \u00b7 week 70% (resets {at(later, '%a %H:%M')})")
+        limits["weekly"]["percent"] = 69
+        self.assertTrue(cx.card_line(limits, None, now_s * 1000).endswith("\u00b7 week 69%"))
+
+    def test_limits_go_stale_after_a_minute(self):
+        self.assertTrue(cx.stale({}, 1000))
+        self.assertTrue(cx.stale({"at": "soon"}, 1000))
+        self.assertFalse(cx.stale({"at": 1000 - cx.READ_EVERY_S + 1}, 1000))
+        self.assertTrue(cx.stale({"at": 1000 - cx.READ_EVERY_S}, 1000))
 
 
 @unittest.skipUnless(os.name == "nt", "Windows")

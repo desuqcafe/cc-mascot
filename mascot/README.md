@@ -81,14 +81,17 @@ A tag under her feet names the session's project (numbered, `app ·1`,
     thinks, and the messenger brings the answer back as the guest waves
     goodbye; if the call failed (Codex signed out, at its limit, an
     error), the guest leaves flustered instead and her card says so. Her
-    hover card shows how long it has been at it and, after a call,
-    Codex's 5-hour and weekly limits, read from Codex itself (with a
-    ChatGPT sign-in; an API key has none); near a limit the guest gets
+    hover card shows how long it has been at it and how much of
+    Codex's 5-hour and weekly limits is used ("Codex used: 5h 33% ·
+    week 42%"; Codex's own pages count what is left, and a limit 70%
+    used says when it resets), read from Codex itself (with a ChatGPT
+    sign-in; an API key has none); near a limit the guest gets
     sleepy. Only Codex running under this session's Claude Code counts:
     not Codex in another terminal or the Codex app. It must be Codex for
     Windows (`codex.exe`): Codex inside WSL is not seen. To notice it she
     looks through the running programs for that `codex.exe` and reads how
-    it was started, nothing else; after a call she asks your own Codex for
+    it was started, nothing else; while it works, after a call and when
+    you hover over her (at most once a minute) she asks your own Codex for
     its limits (Codex looks them up with its own sign-in).
   - Like her sounds, none of it plays while she is hidden.
 - `/mascot settings` opens the settings window; the other settings commands

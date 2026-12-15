@@ -133,7 +133,8 @@ sealed in crimson wax.
   little guest floats beside her until it answers (Miku's is a hologram
   orb, Yunseul's a ghost doll). Her messenger carries the question over
   and the answer back (if the call failed, the guest leaves flustered),
-  and after a call her hover card shows Codex's usage limits. It needs
+  and her hover card shows how much of Codex's usage limits is used
+  (Codex's own pages count what is left). It needs
   Codex for Windows (`codex.exe`) running under this session's Claude Code.
 
 <img src="docs/media/codex.gif" alt="Miku works while a little hologram orb pops in beside her; her phone flies the question over, the orb thinks, the phone flies the answer back and the orb waves goodbye" width="218"> <img src="docs/media/yunseul/codex.gif" alt="Yunseul works while a little ghost doll with a crimson bow pops in beside her; her bat flies a letter over, the ghost thinks, the bat brings the answer back and the ghost waves goodbye" width="218">
@@ -311,8 +312,9 @@ mascot at once, live, from the window, the commands above, or
 - Nothing leaves your machine: no API calls, and no network at all unless
   you turn on **Look for new versions** (then one read of this repository's
   version number a day, nothing sent), ask for an update, or turn on
-  **Codex at work** (then, after a Codex call, she asks your own Codex for
-  its usage limits, at most once a minute; Codex looks them up with its own
+  **Codex at work** (then, while Codex works, after a call and when you
+  hover over her, she asks your own Codex for its usage limits, at most
+  once a minute; Codex looks them up with its own
   sign-in, and the plugin itself sends nothing). To notice Codex, she looks
   through the running programs for a `codex.exe` started under your Claude
   Code and reads how it was started; nothing else of them. The plugin

@@ -2034,6 +2034,8 @@ def run_window(parent, starter):
             hover["shown"] = True
             draw_card()
             card.deiconify()
+            if state["prefs"].codex and state["codex_used"]:
+                ask_codex()  # old numbers now, fresh ones a second later
 
     def hide_card():
         if hover["hide"]:
@@ -2168,9 +2170,18 @@ def run_window(parent, starter):
             state["pos"] = spot()
             place()
 
+    def ask_codex(always=False):
+        """Reads Codex's limits on a thread, unless those known are fresh
+        (`always`: a call just ended). `cx.refresh` keeps every mascot to
+        one read per READ_EVERY_S."""
+        exe = guests.exe or state["codex_limits"].get("exe")
+        if isinstance(exe, str) and exe and (always or cx.stale(state["codex_limits"], time.time())):
+            threading.Thread(target=cx.refresh, args=(CODEX_PATH, exe), daemon=True).start()
+
     def watch_codex():
         """Her guest comes while Claude Code has Codex at work (codex.py)
-        and goes once it is done, waving; its limits are read after."""
+        and goes once it is done, waving; its limits are read while it
+        works (a long call uses a good part of the 5 hours) and after."""
         guest = state["guest"]
         if not (state["prefs"].codex and state["shown"]) or presence.dark():
             if guest is not None or guests.since is not None:
@@ -2193,9 +2204,9 @@ def run_window(parent, starter):
         elif guests.since is None and guest is not None and guest["left"] is None:
             guest["left"], guest["failed"] = now, guests.failed
             state["codex_failed"] = guests.failed
-            exe = guests.exe or state["codex_limits"].get("exe")
-            if isinstance(exe, str) and exe:
-                threading.Thread(target=cx.refresh, args=(CODEX_PATH, exe), daemon=True).start()
+            ask_codex(always=True)
+        elif guests.since is not None:
+            ask_codex()
 
     def every(ms, fn):
         def tick():

@@ -1,4 +1,10 @@
 {
+  "0.21.1": [
+    {
+      "text": "Her card now says how much of Codex's limits is used (\"Codex used: 5h 33% \u00b7 week 42%\"): Codex's own pages count what is left, so the bare numbers read the wrong way round. A limit 70% used says when it comes back, and the numbers stay fresh while Codex works and when you hover her, not only after a call.",
+      "kind": "fix"
+    }
+  ],
   "0.21.0": [
     "Codex support is here: when Claude Code asks OpenAI's Codex CLI for help, a little guest floats beside her until it answers. Miku's is a hologram orb, Yunseul's a ghost doll; her messenger carries the question over and the answer back. If a call fails, the guest leaves flustered. After a call, hover her for Codex's limits. Turn it on in the settings window's Notifications & helpers page or with /mascot codex on."
   ],

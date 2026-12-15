@@ -33,8 +33,9 @@ Codex's limits: the 5-hour and weekly windows, from `codex app-server`
 started from a codex.exe seen under her Claude Code, a call or not (Codex
 as an MCP server is one: its own path, as the Store app's folder cannot be
 listed and changes with every update). Read after a
-call ends, not more often than READ_EVERY_S across every mascot, on a
-thread, into FILE in the mascot folder {exe, at, plan, fiveHour, weekly}
+call ends, every READ_EVERY_S while one runs and on hover when older
+than that (`stale`), not more often than READ_EVERY_S across every
+mascot, on a thread, into FILE in the mascot folder {exe, at, plan, fiveHour, weekly}
 (each window {percent, resetsAt (epoch s)}). Nothing in ~/.codex is read
 here: Codex reads its own sign-in.
 """
@@ -53,6 +54,7 @@ SEEN_S = 1.0  # a Codex process counts once it has run this long (a blip does no
 LINGER_S = 1.5  # one call ending and the next starting this soon: the same visit
 READ_EVERY_S = 60  # Codex's limits are read at most this often, across mascots
 READ_TIMEOUT_S = 10
+RESET_FROM = 70  # a window this used (%) says when it resets on her card
 GAP_S = 5.0  # scans this far apart: every pid's facts are asked again
 
 # Codex's own commands: those that run a model, and those that do not
@@ -496,20 +498,46 @@ def near(limits, now_s, bar):
     return False
 
 
+def stale(limits, now_s):
+    """Whether `limits` (as the file keeps them) were read over
+    READ_EVERY_S ago, or never: worth asking again."""
+    at = (limits or {}).get("at")
+    return not isinstance(at, (int, float)) or now_s - at >= READ_EVERY_S
+
+
+def fmt_reset(epoch_s, now_s):
+    """When a window resets, in local time, as her card says it for
+    Claude's limits: resets 21:40 within 20 hours, else resets Sat 13:39."""
+    when = time.localtime(epoch_s)
+    return time.strftime("resets %H:%M" if epoch_s - now_s < 20 * 3600 else "resets %a %H:%M", when)
+
+
 def card_line(limits, running_since_ms, now_ms, failed=False):
     """Her card's Codex line: how long a call has run, or that the last
-    one failed, and its windows' use (a window that has reset counts for
-    nothing); None with nothing to say."""
-    parts = []
+    one failed, and how much of each window is used, said in so many
+    words (Codex's own pages count what is left: a bare "5h 24%" read as
+    the opposite). A window that has reset counts for nothing; one past
+    RESET_FROM says when it resets. None with nothing to say."""
+    doing = None
     if running_since_ms is not None:
         seconds = max(0, round((now_ms - running_since_ms) / 1000))
-        parts.append(f"thinking {seconds // 60}m {seconds % 60:02d}s" if seconds >= 60 else f"thinking {seconds}s")
+        doing = f"thinking {seconds // 60}m {seconds % 60:02d}s" if seconds >= 60 else f"thinking {seconds}s"
     elif failed:
-        parts.append("last call failed")
+        doing = "last call failed"
+    windows = []
     for name, label in (("fiveHour", "5h"), ("weekly", "week")):
         w = (limits or {}).get(name)
         if isinstance(w, dict) and isinstance(w.get("percent"), (int, float)):
             reset = w.get("resetsAt")
-            used = 0 if reset and reset * 1000 <= now_ms else round(w["percent"])
-            parts.append(f"{label} {used}%")
-    return "Codex: " + " · ".join(parts) if parts else None
+            gone = isinstance(reset, (int, float)) and reset * 1000 <= now_ms
+            used = 0 if gone else round(w["percent"])
+            part = f"{label} {used}%"
+            if used >= RESET_FROM and isinstance(reset, (int, float)):
+                part += f" ({fmt_reset(reset, now_ms / 1000)})"
+            windows.append(part)
+    use = " \u00b7 ".join(windows)
+    if doing and use:
+        return f"Codex: {doing} \u00b7 used {use}"
+    if doing:
+        return f"Codex: {doing}"
+    return f"Codex used: {use}" if use else None
